@@ -1,0 +1,8 @@
+build/
+build-linux/
+release/
+scratch/
+Assets/_blender_raw/
+tests/test_dsp
+*.o
+.DS_Store

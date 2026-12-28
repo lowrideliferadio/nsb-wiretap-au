@@ -1,0 +1,79 @@
+[TEST 1] Six phone models produce distinct spectral signatures
+  PASS: model 90s LANDLINE finite output
+   90s LANDLINE       out RMS -16.0 dBFS
+  PASS: model 2G CELL / NEXTEL finite output
+   2G CELL / NEXTEL   out RMS -19.0 dBFS
+  PASS: model JAIL COLLECT finite output
+   JAIL COLLECT       out RMS -20.5 dBFS
+  PASS: model SPEAKERPHONE finite output
+   SPEAKERPHONE       out RMS -17.4 dBFS
+  PASS: model WALKIE / SCANNER finite output
+   WALKIE / SCANNER   out RMS -13.1 dBFS
+  PASS: model VOICEMAIL TAPE finite output
+   VOICEMAIL TAPE     out RMS -18.7 dBFS
+   distance 90s LANDLINE       vs 2G CELL / NEXTEL   = 11.24 dB
+   distance 90s LANDLINE       vs JAIL COLLECT       = 4.76 dB
+   distance 90s LANDLINE       vs SPEAKERPHONE       = 10.32 dB
+   distance 90s LANDLINE       vs WALKIE / SCANNER   = 4.07 dB
+   distance 90s LANDLINE       vs VOICEMAIL TAPE     = 4.46 dB
+   distance 2G CELL / NEXTEL   vs JAIL COLLECT       = 12.54 dB
+   distance 2G CELL / NEXTEL   vs SPEAKERPHONE       = 15.31 dB
+   distance 2G CELL / NEXTEL   vs WALKIE / SCANNER   = 12.83 dB
+   distance 2G CELL / NEXTEL   vs VOICEMAIL TAPE     = 8.52 dB
+   distance JAIL COLLECT       vs SPEAKERPHONE       = 7.34 dB
+   distance JAIL COLLECT       vs WALKIE / SCANNER   = 7.04 dB
+   distance JAIL COLLECT       vs VOICEMAIL TAPE     = 6.97 dB
+   distance SPEAKERPHONE       vs WALKIE / SCANNER   = 11.17 dB
+   distance SPEAKERPHONE       vs VOICEMAIL TAPE     = 12.06 dB
+   distance WALKIE / SCANNER   vs VOICEMAIL TAPE     = 6.33 dB
+  PASS: every model pair differs by > 1.5 dB RMS spectral distance (min 4.067794 dB)
+[TEST 2] Telephone band-limiting: sine gains at 100 Hz and 8 kHz vs 1 kHz (landline)
+   100 Hz -32.5 dB, 1 kHz 10.6 dB, 8 kHz -25.8 dB
+  PASS: landline attenuates 100 Hz rumble by > 20 dB relative to 1 kHz
+  PASS: landline attenuates 8 kHz by > 20 dB relative to 1 kHz (air off)
+[TEST 3] AIR / BREATH boosts the 2.2-6.5 kHz air band
+   air band: off -74.0 dB, on -63.3 dB (delta 10.7 dB); mids delta 0.4 dB
+  PASS: Air at 100% lifts 2.2-6.5 kHz by > 8 dB
+  PASS: Air leaves the telephone mid band essentially unchanged
+  PASS: air output finite
+[TEST 4] 16-band vocoder envelope tracking
+   vocoder out: loud -31.5 dB, quiet(-20 dB) -50.9 dB, difference 19.4 dB
+  PASS: vocoder output tracks modulator level (within ~8 dB of 20 dB input change)
+   vocoder out on silence: -200.0 dB
+  PASS: vocoder produces no carrier leakage on silent input
+   tone at band 8 (1300 Hz): strongest vocoder band = 8
+  PASS: vocoder band envelopes peak at the excited band
+   vocoder vs plain difference energy ratio 0.73
+  PASS: vocoder blend substantially changes the signal
+[TEST 5] STATIC gate silences on zero input
+   90s LANDLINE       silence out RMS -200.0 dB, peak 0.00e+00
+  PASS: idle silence stays silent on 90s LANDLINE
+   2G CELL / NEXTEL   silence out RMS -200.0 dB, peak 0.00e+00
+  PASS: idle silence stays silent on 2G CELL / NEXTEL
+   JAIL COLLECT       silence out RMS -200.0 dB, peak 0.00e+00
+  PASS: idle silence stays silent on JAIL COLLECT
+   SPEAKERPHONE       silence out RMS -200.0 dB, peak 0.00e+00
+  PASS: idle silence stays silent on SPEAKERPHONE
+   WALKIE / SCANNER   silence out RMS -200.0 dB, peak 0.00e+00
+  PASS: idle silence stays silent on WALKIE / SCANNER
+   VOICEMAIL TAPE     silence out RMS -200.0 dB, peak 0.00e+00
+  PASS: idle silence stays silent on VOICEMAIL TAPE
+  PASS: static is present while voice is active
+   static tail 2.5 s after voice stops: -118.1 dB
+  PASS: static gate closes after the voice stops
+[TEST 6] Walkie squelch tail after voice pause
+   tail 120-300 ms after voice: walkie -24.2 dB, landline -200.0 dB
+  PASS: walkie emits a squelch noise tail when the voice pauses
+[TEST 7] Numerical robustness: NaN/Inf/denormals, extreme settings, rates, block sizes
+   max peak across extremes: 0.966
+  PASS: no NaN/Inf at extreme settings across 5 sample rates and 6 block sizes
+  PASS: no denormal outputs
+  PASS: output soft-clip ceiling holds at +12 dB output
+[TEST 8] Model switching mid-stream, bypass, mix
+   max sample-to-sample jump while cycling models: 0.323
+  PASS: model cycling output finite
+  PASS: no hard clicks when switching phone models
+  PASS: bypass passes input unchanged
+  PASS: mix 0% returns dry signal
+
+==== RESULT: 32 passed, 0 failed ====

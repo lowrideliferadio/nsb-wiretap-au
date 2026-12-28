@@ -1,0 +1,112 @@
+name: Build N.S.B Wiretap Universal macOS AU
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-au:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run C++20 DSP Verification Suite
+        run: |
+          clang++ -std=c++20 -O2 -Wall -Wextra tests/test_dsp.cpp -o /tmp/test_dsp
+          /tmp/test_dsp | tee dsp_test_results.txt
+
+      - name: Configure Universal (arm64 + x86_64) AU Build
+        run: |
+          cmake -B build -G Xcode \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build N.S.B Wiretap Audio Unit (Release)
+        run: |
+          cmake --build build --config Release --target NSBWiretap_AU -- -jobs 4
+
+      - name: Verify Universal Binary (arm64 + x86_64) & Ad-Hoc Codesign
+        run: |
+          set -euo pipefail
+          AU_PATH="build/NSBWiretap_artefacts/Release/AU/N.S.B Wiretap.component"
+          test -d "$AU_PATH"
+          LIPO_OUT=$(lipo -info "$AU_PATH/Contents/MacOS/N.S.B Wiretap")
+          echo "$LIPO_OUT" | tee lipo_info.txt
+          echo "$LIPO_OUT" | grep -q "arm64"
+          echo "$LIPO_OUT" | grep -q "x86_64"
+          codesign --force --deep --sign - "$AU_PATH"
+          codesign --verify --deep --strict --verbose=2 "$AU_PATH"
+          plutil -p "$AU_PATH/Contents/Info.plist" | grep -E "AudioUnit|NSBW|NSBv|aufx|subtype|manufacturer|type" || true
+
+      - name: Install AU & Run Apple auval Validation
+        run: |
+          set -euo pipefail
+          AU_PATH="build/NSBWiretap_artefacts/Release/AU/N.S.B Wiretap.component"
+          mkdir -p "$HOME/Library/Audio/Plug-Ins/Components"
+          rm -rf "$HOME/Library/Audio/Plug-Ins/Components/N.S.B Wiretap.component"
+          cp -R "$AU_PATH" "$HOME/Library/Audio/Plug-Ins/Components/"
+          xattr -cr "$HOME/Library/Audio/Plug-Ins/Components/N.S.B Wiretap.component" 2>/dev/null || true
+          killall -9 AudioComponentRegistrar 2>/dev/null || true
+          sleep 3
+          auval -a | grep -i "NSBW" | tee auval_list.txt
+          auval -v aufx NSBW NSBv | tee auval_report.txt
+          grep -q "AU VALIDATION SUCCEEDED" auval_report.txt
+
+      - name: Build Double-Click macOS .pkg Installer & .zip Bundle
+        run: |
+          set -euo pipefail
+          chmod +x packaging/scripts/postinstall
+          mkdir -p dist/pkg_root/Library/Audio/Plug-Ins/Components dist/zip_stage dist/out
+          cp -R "build/NSBWiretap_artefacts/Release/AU/N.S.B Wiretap.component" \
+                "dist/pkg_root/Library/Audio/Plug-Ins/Components/"
+          pkgbuild \
+            --root dist/pkg_root \
+            --scripts packaging/scripts \
+            --identifier com.nsbaudio.nsbwiretap.au \
+            --version 1.0.0 \
+            --install-location / \
+            dist/NSBWiretap-component.pkg
+          productbuild \
+            --package dist/NSBWiretap-component.pkg \
+            "dist/out/N.S.B-Wiretap-Installer.pkg"
+
+          cp -R "build/NSBWiretap_artefacts/Release/AU/N.S.B Wiretap.component" dist/zip_stage/
+          cp "packaging/INSTALL README.txt" dist/zip_stage/
+          cp "dist/out/N.S.B-Wiretap-Installer.pkg" dist/zip_stage/
+          (cd dist/zip_stage && zip -r -y "../out/N.S.B-Wiretap-Mac.zip" .)
+
+          cp auval_report.txt dist/out/auval_report.txt
+          cp lipo_info.txt dist/out/lipo_info.txt
+          cp dsp_test_results.txt dist/out/dsp_test_results.txt
+          ls -lh dist/out/
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: nsb-wiretap-macos-universal
+          path: dist/out/*
+
+      - name: Publish GitHub Release v1.0.0
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: "N.S.B Wiretap v1.0.0 (Universal macOS Logic Pro AU)"
+          body: |
+            Universal macOS Audio Unit (`arm64` Apple Silicon + `x86_64` Intel) for Logic Pro: airy telephone & 16-band phone-vocoder effect for vocal adlibs and fake phone-call skits, with 6 phone variations (90s Landline, 2G Cell / Nextel, Jail Collect, Speakerphone, Walkie / Scanner, Voicemail Tape), Air/Breath, Vocoder, Crunch, Static, Booth/Space, Mix and Output controls, and 10 presets.
+            Validated with Apple `auval -v aufx NSBW NSBv` (`AU VALIDATION SUCCEEDED`).
+
+            - **N.S.B-Wiretap-Installer.pkg** — Double-click macOS installer (automatically clears quarantine, sets permissions, and refreshes Logic Pro's Audio Unit cache; no Terminal required). If Gatekeeper warns, Right-Click -> Open -> Open.
+            - **N.S.B-Wiretap-Mac.zip** — Contains `N.S.B-Wiretap-Installer.pkg`, `N.S.B Wiretap.component`, and `INSTALL README.txt`.
+          files: |
+            dist/out/N.S.B-Wiretap-Installer.pkg
+            dist/out/N.S.B-Wiretap-Mac.zip
+            dist/out/auval_report.txt
+            dist/out/lipo_info.txt
+            dist/out/dsp_test_results.txt
